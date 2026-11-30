@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabaseBrowser";
 import { useCart } from "../context/CartContext";
@@ -46,7 +47,7 @@ export default function ProfileForm({
       ...(cleanName && { buyerName: cleanName }),
       ...(cleanPhone && { buyerPhone: cleanPhone }),
     });
-    setMessage({ ok: true, text: "Datos guardados." });
+    setMessage({ ok: true, text: "¡Listo! Tus datos quedaron guardados." });
     router.refresh();
   }
 
@@ -84,12 +85,29 @@ export default function ProfileForm({
         >
           {saving ? "Guardando…" : "Guardar"}
         </button>
-        {message && (
-          <span className={`text-xs ${message.ok ? "text-[#4A6B53]" : "text-red-700"}`}>
-            {message.text}
-          </span>
+        {message && !message.ok && (
+          <span className="text-xs text-red-700">{message.text}</span>
         )}
       </div>
+      {message?.ok && (
+        <div
+          role="status"
+          className="sm:col-span-2 flex flex-col gap-3 rounded-xl border border-[#4A6B53]/25 bg-[#4A6B53]/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm text-[#2F4A36]">
+            <span className="font-semibold">✓ {message.text}</span>
+            <span className="block text-xs text-[#4A6B53]">
+              Los usaremos para completar tus próximos pedidos.
+            </span>
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-black px-5 py-3 text-xs uppercase tracking-[0.15em] text-white hover:bg-neutral-800"
+          >
+            Volver a la tienda →
+          </Link>
+        </div>
+      )}
     </form>
   );
 }

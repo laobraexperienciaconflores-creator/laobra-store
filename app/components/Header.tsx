@@ -24,6 +24,7 @@ export default function Header() {
   const { user, loading: userLoading } = useCustomer();
   const accountHref = user ? "/cuenta" : "/cuenta/ingresar";
   const accountLabel = user ? getCustomerName(user).split(" ")[0] || "Mi cuenta" : "Ingresar";
+  const accountInitial = (getCustomerName(user).trim()[0] || "").toUpperCase();
 
   const isAlreadyClaimed = Boolean(appliedCoupon && appliedCoupon.code === COUPON_CODE);
 
@@ -203,7 +204,15 @@ export default function Header() {
               }`}
               aria-label={user ? "Mi cuenta" : "Ingresar o crear cuenta"}
             >
-              <UserIcon />
+              {user ? (
+                // Con sesión: círculo con la inicial y punto verde
+                <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-black text-[11px] font-semibold text-white">
+                  {accountInitial || <UserIcon />}
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#4A6B53]" />
+                </span>
+              ) : (
+                <UserIcon />
+              )}
               <span className="hidden lg:inline font-medium max-w-[9rem] truncate">{accountLabel}</span>
             </Link>
             )}
@@ -298,6 +307,19 @@ export default function Header() {
             </li>
           ))}
           <li className="pt-2 flex flex-col gap-3">
+            {ACCOUNTS_VISIBLE && !userLoading && (
+              <Link
+                href={accountHref}
+                onClick={() => setMenuOpen(false)}
+                className="w-full flex items-center justify-between py-3 px-4 text-xs tracking-widest uppercase border border-[#E8CEAD] bg-[#FDF8F3] text-black"
+              >
+                <span className="flex items-center gap-2">
+                  <UserIcon />
+                  {user ? `Mi cuenta · ${accountLabel}` : "Ingresar o crear cuenta"}
+                </span>
+                {user && <span className="h-2 w-2 rounded-full bg-[#4A6B53]" aria-label="Sesión iniciada" />}
+              </Link>
+            )}
             <button
               onClick={() => {
                 setMenuOpen(false);

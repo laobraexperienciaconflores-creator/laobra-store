@@ -72,9 +72,9 @@ async function AccountContent() {
         <div>
           <Link
             href="/"
-            className="text-xs uppercase tracking-[0.25em] text-[#6B6560] hover:text-black"
+            className="inline-flex items-center gap-2 rounded-full border border-[#E8CEAD] bg-white px-3.5 py-1.5 text-[11px] uppercase tracking-[0.2em] text-black hover:border-black"
           >
-            ← LA OBRA
+            ← Volver a la tienda
           </Link>
           <h1
             className="mt-2 text-3xl text-black"
@@ -82,7 +82,10 @@ async function AccountContent() {
           >
             Mi cuenta
           </h1>
-          <p className="text-xs text-[#6B6560] mt-1">{user.email ?? user.phone}</p>
+          <p className="text-xs text-[#6B6560] mt-1 flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#4A6B53]" aria-hidden="true" />
+            Sesión iniciada · {user.email ?? user.phone}
+          </p>
         </div>
         <SignOutButton />
       </div>
