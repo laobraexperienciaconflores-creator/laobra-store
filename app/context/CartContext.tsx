@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { unitPriceFor } from "../lib/pricing";
 import {
   calculateDeliveryCost,
   FREE_DELIVERY_THRESHOLD,
@@ -105,7 +106,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (savedItems) {
         const parsed = JSON.parse(savedItems);
         if (Array.isArray(parsed)) {
-          setItems(parsed);
+          // Actualiza al precio vigente (p. ej. promo de diciembre) y quita lo que ya no se vende
+          const now = Date.now();
+          const repriced = (parsed as CartItem[]).flatMap((item) => {
+            const price = unitPriceFor(item.id, now);
+            return price === null ? [] : [{ ...item, price }];
+          });
+          setItems(repriced);
         }
       }
 

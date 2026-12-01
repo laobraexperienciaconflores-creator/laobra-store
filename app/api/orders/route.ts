@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { createClient as createSessionClient } from "../../lib/supabaseServer";
+import { quoteOrder } from "../../lib/pricing";
 
 const BUCKET = "payment-vouchers";
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -30,10 +31,6 @@ export async function POST(request: Request) {
       paymentMethod,
       operationNumber,
       voucherUrl,
-      discountAmount,
-      subtotal,
-      deliveryCost,
-      appliedCoupon,
     } = body;
 
     if (!Array.isArray(items) || items.length === 0) {
@@ -54,14 +51,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const amount = Number(totalPrice);
+    // Precios oficiales: el servidor recalcula todo y no confía en lo que manda el navegador
+    const quote = quoteOrder(items, orderDetails.deliveryDistrict?.trim(), Date.now());
+    if (!quote.ok) {
+      return NextResponse.json({ success: false, error: quote.error }, { status: 400 });
+    }
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const clientTotal = Number(totalPrice);
+    if (!Number.isFinite(clientTotal) || Math.abs(clientTotal - quote.total) > 0.01) {
+      console.warn(
+        `Pedido rechazado: total del navegador ${totalPrice} ≠ total oficial ${quote.total}`
+      );
       return NextResponse.json(
-        { success: false, error: "El total del pedido no es válido." },
-        { status: 400 }
+        {
+          success: false,
+          error: `Los precios de tu carrito se actualizaron. El total correcto es S/ ${quote.total.toFixed(2)}. Recarga la página para verlo antes de pagar.`,
+        },
+        { status: 409 }
       );
     }
+
+    const amount = quote.total;
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SECRET_KEY;
@@ -240,23 +250,20 @@ export async function POST(request: Request) {
 
           return {
             id: item.id,
-            name: item.name,
-            price: Number(item.price),
-            quantity: Number(item.quantity),
+            name: String(item.name ?? "").slice(0, 500),
+            price: quote.lines[index].unitPrice,
+            quantity: quote.lines[index].quantity,
             imageUrl: finalImageUrl,
             referenceImage: referenceImageUrl || null,
             previewImage: previewImageUrl || null,
             ...(index === 0
               ? {
-                  discountAmount: Number(discountAmount) || 0,
-                  couponCode:
-                    appliedCoupon?.code ||
-                    (Number(discountAmount) > 0 ? "LAOBRA01" : null),
-                  discountPercentage:
-                    appliedCoupon?.discountPercentage ||
-                    (Number(discountAmount) > 0 ? 15 : 0),
-                  deliveryCost: Number(deliveryCost) || 0,
-                  itemsSubtotal: Number(subtotal) || 0,
+                  // Sin cupones activos: los montos salen del cálculo oficial
+                  discountAmount: 0,
+                  couponCode: null,
+                  discountPercentage: 0,
+                  deliveryCost: quote.deliveryCost,
+                  itemsSubtotal: quote.subtotal,
                 }
               : {}),
           };
