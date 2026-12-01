@@ -9,12 +9,21 @@ import {
   DEFAULT_DISTRICT,
   FREE_DELIVERY_THRESHOLD,
 } from "../lib/delivery";
+import {
+  ACCESSORIES,
+  ACCESSORY_CART_PREFIX,
+  ACCESSORY_CATEGORIES,
+  accessoryFromCartId,
+  accessoryImage,
+  type Accessory,
+} from "../lib/accessories";
 
 export default function CartDrawer() {
   const {
     items,
     isOpen,
     closeCart,
+    addItem,
     removeItem,
     updateQuantity,
     clearCart,
@@ -27,8 +36,6 @@ export default function CartDrawer() {
     isFreeDelivery,
     freeDeliveryThreshold,
     appliedCoupon,
-    applyCoupon,
-    removeCoupon,
     markFirstDiscountAsUsed,
     orderDetails,
     updateOrderDetails,
@@ -43,19 +50,23 @@ export default function CartDrawer() {
   const [voucherFileName, setVoucherFileName] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
   const [mpError, setMpError] = useState<string | null>(null);
-  const [couponInput, setCouponInput] = useState("");
-  const [couponMessage, setCouponMessage] = useState<{ success: boolean; text: string } | null>(null);
+  const [showAccessories, setShowAccessories] = useState(false);
+
+  const addAccessory = (accessory: Accessory) => {
+    addItem({
+      id: `${ACCESSORY_CART_PREFIX}${accessory.id}`,
+      name: `Accesorio · ${accessory.name}`,
+      price: accessory.price,
+      imageUrl: accessoryImage(accessory),
+    });
+  };
+
+  const accessoryCountInCart = (accessory: Accessory) =>
+    items
+      .filter((item) => accessoryFromCartId(item.id)?.id === accessory.id)
+      .reduce((sum, item) => sum + item.quantity, 0);
   const drawerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleApplyCoupon = () => {
-    if (!couponInput.trim()) return;
-    const res = applyCoupon(couponInput);
-    setCouponMessage({ success: res.success, text: res.message });
-    if (res.success) {
-      setCouponInput("");
-    }
-  };
 
   // Lock body scroll and handle ESC key
   useEffect(() => {
@@ -664,19 +675,30 @@ export default function CartDrawer() {
                       currency: "PEN",
                       minimumFractionDigits: 0,
                     }).format(item.price * item.quantity);
+                    const itemAccessory = accessoryFromCartId(item.id);
 
                     return (
                       <div key={item.id} className="py-4 flex gap-4 items-center">
                         {/* Thumbnail */}
                         <div className="relative w-20 h-24 flex-shrink-0 overflow-hidden bg-[#F3E2CE]">
-                          <Image
-                            src={item.imageUrl}
-                            alt={item.name}
-                            fill
-                            sizes="80px"
-                            className="object-cover"
-                            unoptimized={item.imageUrl.startsWith("data:") || item.imageUrl.startsWith("http")}
-                          />
+                          {itemAccessory ? (
+                            <Image
+                              src={accessoryImage(itemAccessory)}
+                              alt={itemAccessory.name}
+                              fill
+                              sizes="80px"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <Image
+                              src={item.imageUrl}
+                              alt={item.name}
+                              fill
+                              sizes="80px"
+                              className="object-cover"
+                              unoptimized={item.imageUrl.startsWith("data:") || item.imageUrl.startsWith("http")}
+                            />
+                          )}
                         </div>
 
                         {/* Details */}
@@ -745,6 +767,70 @@ export default function CartDrawer() {
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Añadir accesorio */}
+                <div className="rounded-xl border border-[#E8CEAD] bg-[#FFFCF8]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAccessories((prev) => !prev)}
+                    aria-expanded={showAccessories}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                  >
+                    <span>
+                      <span className="block text-sm font-medium text-black">🎁 Añadir accesorio</span>
+                      <span className="block text-[11px] text-[#6B6560]">
+                        Chocolates y peluches para tu regalo
+                      </span>
+                    </span>
+                    <span className="text-lg leading-none text-black" aria-hidden="true">
+                      {showAccessories ? "−" : "+"}
+                    </span>
+                  </button>
+
+                  {showAccessories && (
+                    <div className="space-y-4 border-t border-[#F3E2CE] px-4 py-3">
+                      {ACCESSORY_CATEGORIES.map((group) => (
+                        <div key={group.id} className="space-y-1.5">
+                          <p className="text-[10px] uppercase tracking-wider text-[#6B6560]">{group.label}</p>
+                          <ul className="divide-y divide-[#F3E2CE]">
+                            {ACCESSORIES.filter((a) => a.category === group.id).map((accessory) => {
+                              const inCart = accessoryCountInCart(accessory);
+                              return (
+                                <li key={accessory.id} className="flex items-center gap-3 py-2">
+                                  <span className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-[#FAF3EC]">
+                                    <Image
+                                      src={accessoryImage(accessory)}
+                                      alt={accessory.name}
+                                      fill
+                                      sizes="48px"
+                                      className="object-cover"
+                                    />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-xs font-medium text-black">{accessory.name}</span>
+                                  </span>
+                                  <span className="text-xs font-semibold text-black">S/ {accessory.price}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => addAccessory(accessory)}
+                                    aria-label={`Añadir ${accessory.name}`}
+                                    className={`min-w-[64px] rounded-full px-3 py-1.5 text-[11px] font-medium transition-colors ${
+                                      inCart > 0
+                                        ? "bg-[#FAF3EC] text-black border border-black"
+                                        : "bg-black text-white hover:bg-black/85"
+                                    }`}
+                                  >
+                                    {inCart > 0 ? `✓ ${inCart} · +1` : "Añadir"}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Actions */}
@@ -1270,73 +1356,6 @@ export default function CartDrawer() {
           {/* Footer Checkout Area */}
           {items.length > 0 && (
             <div className="shrink-0 p-6 bg-[#FDF8F3] border-t border-[#F3E2CE] space-y-4">
-              {/* Sección de Cupón de Descuento */}
-              <div className="p-3 bg-white border border-[#E8CEAD] rounded-lg">
-                {appliedCoupon ? (
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm">🏷️</span>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-semibold text-black tracking-wider">
-                            {appliedCoupon.code}
-                          </span>
-                          <span className="text-[10px] px-2 py-0.5 bg-[#FAF3EC] text-[#4A6B53] border border-[#E8CEAD] rounded font-medium">
-                            -{appliedCoupon.discountPercentage}%
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-[#4A6B53]">
-                          Ahorras S/ {discountAmount.toFixed(2)} en tu primer ramo
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={removeCoupon}
-                      className="text-[11px] text-[#6B6560] hover:text-red-600 underline transition-colors"
-                    >
-                      Quitar
-                    </button>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="Código de descuento"
-                        value={couponInput}
-                        onChange={(e) => {
-                          setCouponInput(e.target.value.toUpperCase());
-                          setCouponMessage(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleApplyCoupon();
-                          }
-                        }}
-                        className="flex-1 text-xs px-3 py-2 bg-[#FDF8F3] border border-[#E8CEAD] focus:outline-none focus:border-black uppercase font-mono tracking-wider text-black placeholder:text-[#6B6560]/60 placeholder:normal-case"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleApplyCoupon}
-                        className="px-4 py-2 text-xs font-medium uppercase tracking-wider bg-black text-white hover:bg-black/85 transition-colors"
-                      >
-                        Aplicar
-                      </button>
-                    </div>
-                    {couponMessage && (
-                      <p
-                        className={`text-[11px] mt-1.5 ${couponMessage.success ? "text-[#4A6B53]" : "text-red-600"
-                          }`}
-                      >
-                        {couponMessage.text}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs text-[#6B6560]">
                   <span>Subtotal ({totalCount} {totalCount === 1 ? "arreglo" : "arreglos"})</span>

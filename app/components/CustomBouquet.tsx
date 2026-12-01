@@ -3,6 +3,7 @@
 import { useState, useId, useRef, useCallback } from "react";
 import Image from "next/image";
 import AiPreviewStudio from "./AiPreviewStudio";
+import { ACCESSORIES, ACCESSORY_CATEGORIES, MAX_ACCESSORIES, accessoryImage, type AccessoryId } from "../lib/accessories";
 import { useCart } from "../context/CartContext";
 import { FREE_DELIVERY_THRESHOLD } from "../lib/delivery";
 import { ACCOUNTS_VISIBLE } from "../lib/constants";
@@ -77,6 +78,19 @@ export default function CustomBouquet() {
       ? otherOccasion.trim() || "Otra ocasión"
       : OCCASIONS.find((o) => o.id === selectedOccasion)?.label ?? "";
   const [customNotes, setCustomNotes] = useState<string>("");
+  // Accesorios opcionales (peluches, chocolates) que se suman al total
+  const [selectedAccessories, setSelectedAccessories] = useState<AccessoryId[]>([]);
+  const chosenAccessories = ACCESSORIES.filter((a) => selectedAccessories.includes(a.id));
+  const accessoriesTotal = chosenAccessories.reduce((sum, a) => sum + a.price, 0);
+  const totalPrice = price + accessoriesTotal;
+  const toggleAccessory = (id: AccessoryId) =>
+    setSelectedAccessories((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length >= MAX_ACCESSORIES
+          ? prev
+          : [...prev, id]
+    );
   const [isAdded, setIsAdded] = useState(false);
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const [referenceImage, setReferenceImage] = useState<string | null>(null);
@@ -98,6 +112,7 @@ export default function CustomBouquet() {
     selectedOccasion === "otro" ? otherOccasion.trim() : "",
     [...selectedColors].sort(),
     customNotes.trim(),
+    [...selectedAccessories].sort(),
   ]);
   const isPreviewStale = previewImage !== null && previewConfigKey !== currentConfigKey;
 
@@ -192,6 +207,7 @@ export default function CustomBouquet() {
           occasionText: selectedOccasion === "otro" ? otherOccasion.trim() : "",
           // Preferencias del cliente; el servidor las limpia y las trata solo como preferencias
           notes: customNotes.trim(),
+          accessories: selectedAccessories,
         }),
       });
 
@@ -263,7 +279,7 @@ export default function CustomBouquet() {
     });
   };
 
-  const isFreeDeliveryEligible = price >= FREE_DELIVERY_THRESHOLD;
+  const isFreeDeliveryEligible = totalPrice >= FREE_DELIVERY_THRESHOLD;
 
   const colorSummary =
     selectedColors.length > 0
@@ -286,6 +302,16 @@ export default function CustomBouquet() {
       imageUrl: aiPreview || referenceImage || categoryConfig.imageUrl,
       referenceImage: referenceImage || undefined,
       previewImage: aiPreview || undefined,
+    });
+
+    // Cada accesorio va como línea aparte (con su precio) para que se vea en el pedido
+    chosenAccessories.forEach((accessory) => {
+      addItem({
+        id: `accesorio-${accessory.id}-${Date.now()}`,
+        name: `Accesorio · ${accessory.name} (para el Ramo Personalizado ${categoryConfig.name} ${size})`,
+        price: accessory.price,
+        imageUrl: accessoryImage(accessory),
+      });
     });
 
     setIsAdded(true);
@@ -1089,19 +1115,83 @@ export default function CustomBouquet() {
                   </div>
                 </div>
 
+                {/* Accesorios opcionales */}
+                <div className="space-y-2.5 pt-2 border-t border-[#F3E2CE]">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-[11px] uppercase tracking-wider text-black font-semibold">
+                      🎁 Agrega un detalle
+                      <span className="ml-1 font-normal normal-case tracking-normal text-[#6B6560]">(opcional)</span>
+                    </p>
+                    <span className="text-[10px] text-[#6B6560]">
+                      {selectedAccessories.length}/{MAX_ACCESSORIES}
+                    </span>
+                  </div>
+                  {ACCESSORY_CATEGORIES.map((group) => (
+                  <div key={group.id} className="space-y-1.5">
+                  <p className="text-[10px] uppercase tracking-wider text-[#6B6560]">{group.label}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ACCESSORIES.filter((a) => a.category === group.id).map((accessory) => {
+                      const isOn = selectedAccessories.includes(accessory.id);
+                      const isFull = !isOn && selectedAccessories.length >= MAX_ACCESSORIES;
+                      return (
+                        <button
+                          key={accessory.id}
+                          type="button"
+                          onClick={() => toggleAccessory(accessory.id)}
+                          disabled={isFull}
+                          aria-pressed={isOn}
+                          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+                            isOn
+                              ? "border-black bg-[#FAF3EC] shadow-sm"
+                              : "border-[#E8CEAD] bg-white hover:border-black/50"
+                          }`}
+                        >
+                          <span className="relative block aspect-square w-full overflow-hidden rounded-lg bg-[#FAF3EC]">
+                            <Image
+                              src={accessoryImage(accessory)}
+                              alt={accessory.name}
+                              fill
+                              sizes="(min-width: 1024px) 160px, 45vw"
+                              className="object-cover"
+                            />
+                          </span>
+                          <span className="text-[11px] font-medium leading-tight text-black">{accessory.name}</span>
+                          <span className="text-[11px] font-semibold text-black">+ S/ {accessory.price}</span>
+                          {isOn && (
+                            <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-black text-[9px] text-white">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  </div>
+                  ))}
+                  {chosenAccessories.length > 0 && (
+                    <p className="text-[11px] text-[#4A6B53]">
+                      ✓ También aparecerán en tu vista previa con IA.
+                    </p>
+                  )}
+                </div>
+
                 {/* Total */}
                 <div className="flex items-baseline justify-between pt-2 border-t border-[#F3E2CE]">
                   <div>
                     <span className="text-[11px] uppercase tracking-wider text-[#6B6560] block">
-                      Monto a asignar
+                      {accessoriesTotal > 0 ? "Total con detalles" : "Monto a asignar"}
                     </span>
-                    <span className="text-xs text-[#6B6560]">Incluye tarjeta de dedicatoria</span>
+                    <span className="text-xs text-[#6B6560]">
+                      {accessoriesTotal > 0
+                        ? `Ramo S/ ${price} + detalles S/ ${accessoriesTotal}`
+                        : "Incluye tarjeta de dedicatoria"}
+                    </span>
                   </div>
                   <span
                     className="text-3xl font-medium text-black"
                     style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                   >
-                    S/ {price}.00
+                    S/ {totalPrice}.00
                   </span>
                 </div>
 

@@ -14,6 +14,7 @@ import {
 import { createClient as createSessionClient } from "../../lib/supabaseServer";
 import { getSupabaseAdmin } from "../../lib/supabaseAdmin";
 import { saveAiPreview } from "../../lib/aiPreviews";
+import { MAX_ACCESSORIES, findAccessory, type Accessory } from "../../lib/accessories";
 import { ACCOUNTS_VISIBLE } from "../../lib/constants";
 
 /**
@@ -120,6 +121,27 @@ const TOTAL_BUDGET_MS = 50_000;
 const MIN_ATTEMPT_MS = 5_000;
 
 const IS_PROD = process.env.NODE_ENV === "production";
+
+/**
+ * Dirección visual por ocasión: cambia la forma, la envoltura, el lazo y el ambiente,
+ * nunca los colores de las flores (esos los elige el cliente).
+ */
+const OCCASION_STYLE: Record<string, string> = {
+  romantico:
+    "ramo envolvente y redondeado, con flores muy abiertas y abundantes en el centro (rosas como protagonistas si existen en los colores elegidos); papel en capas suaves que abraza el ramo, lazo de satén ancho con puntas largas y algunos pétalos sueltos en el piso junto al taburete; luz cálida e íntima.",
+  cumpleanos:
+    "ramo alegre y festivo con mucho movimiento: flores de distintos tamaños, espigas y ramitas que sobresalen; lazo doble con cintas largas y onduladas; junto a la base del taburete, una pequeña caja de regalo color crema con lazo; luz luminosa y viva.",
+  aniversario:
+    "ramo elegante, abundante y sofisticado, de forma generosa y bien equilibrada (rosas o flores nobles como protagonistas si existen en los colores elegidos); papel en tonos marfil y negro con capas amplias, lazo de satén impecable; ambiente refinado, como un regalo especial.",
+  agradecimiento:
+    "ramo fresco y natural, estilo jardín campestre, con muchas flores pequeñas de relleno y follaje suelto; papel kraft o beige doblado de forma sencilla y lazo de cinta de algodón; sensación cálida y sincera.",
+  felicitaciones:
+    "ramo vibrante y celebratorio, de forma alta y expansiva con espigas que dan altura; lazo dorado suave con puntas largas; energía de logro y celebración, luz brillante.",
+  recuperacion:
+    "ramo luminoso, suave y tierno, ligero y aireado, con flores delicadas y mucho verde fresco; papel blanco o crema muy claro y lazo fino; sensación de calma, frescura y esperanza.",
+  condolencias:
+    "arreglo sobrio, sereno y elegante, de forma más vertical y contenida, con follaje abundante y flores en reposo, sin elementos festivos; papel blanco o negro mate, lazo sencillo sin brillo; luz suave y tranquila, ambiente respetuoso.",
+};
 const GENERIC_UNAVAILABLE =
   "La vista previa con IA no está disponible en este momento. Inténtalo más tarde.";
 
@@ -218,7 +240,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
   }
 
-  const { category, size, colors, occasion, occasionText, notes } = (body ?? {}) as Record<
+  const { category, size, colors, occasion, occasionText, notes, accessories } = (body ?? {}) as Record<
     string,
     unknown
   >;
@@ -241,6 +263,14 @@ export async function POST(request: Request) {
         ? (OCCASIONS.find((o) => o.id === occasion)?.label ?? "")
         : "";
   const customerNotes = sanitizeNotes(notes);
+  const chosenAccessories = (Array.isArray(accessories) ? accessories : [])
+    .map(findAccessory)
+    .filter((a): a is Accessory => Boolean(a))
+    .filter((a, i, list) => list.findIndex((x) => x.id === a.id) === i)
+    .slice(0, MAX_ACCESSORIES);
+  const occasionStyle =
+    (typeof occasion === "string" && OCCASION_STYLE[occasion]) ||
+    `interpreta la ocasión «${occasionLabel}» y refleja su ánimo en la forma del ramo, la envoltura, el lazo, la luz y un detalle discreto de ambiente junto a la base, siempre dentro del estilo artesanal de LAOBRA.`;
 
   // ── Límite de uso (después de validar, para no gastar cupo en peticiones basura) ──
   const limit = checkRateLimit(getClientIp(request));
@@ -351,9 +381,18 @@ RAMO SELECCIONADO POR EL CLIENTE (no modificar):
 - Tamaño: ${sizeDesc} (medidas aproximadas: ${sizeConfig.dimensions}).
 - Colores de las flores: SOLO tonos ${colorDesc}, más el verde del follaje. No agregues flores de otros colores.
 - Composición: ${flowerDesc}.
-${occasionLabel ? `- Ocasión: «${occasionLabel}». Úsala solo para el ánimo y el estilo del ramo (por ejemplo, condolencias: sobrio y sereno; cumpleaños o felicitaciones: alegre y vibrante; romántico o aniversario: delicado y envolvente), siempre con los colores elegidos. No escribas la ocasión en la imagen ni en la tarjeta.
+${occasionLabel ? `
+OCASIÓN DEL REGALO: «${occasionLabel}» (IMPORTANTE: la imagen debe transmitir esta ocasión a primera vista)
+- Dirección visual: ${occasionStyle}
+- La ocasión cambia la forma del ramo, la envoltura, el lazo, la luz y los pequeños detalles de ambiente; NUNCA cambia los colores de las flores elegidos por el cliente.
+- No escribas la ocasión ni ningún mensaje en la imagen, la tarjeta, el papel o los accesorios.
 ` : ""}
-FLORES Y FOLLAJES DEL CATÁLOGO DE LAOBRA PARA ESTA CATEGORÍA (elige solo de estas listas):
+${chosenAccessories.length > 0 ? `DETALLES QUE ACOMPAÑAN EL RAMO (el cliente los compró; deben verse claramente en la foto):
+${chosenAccessories.map((a) => `- ${a.aiDescription}.`).join("\n")}
+- Colócalos en el piso junto a la base del taburete (o apoyados en el aro inferior), bien visibles, en escala real respecto al ramo y sin tapar las flores ni el lazo.
+- Deben verse como objetos reales fotografiados en el mismo estudio, con la misma luz suave; sin marcas, logos ni texto legibles.
+
+` : ""}FLORES Y FOLLAJES DEL CATÁLOGO DE LAOBRA PARA ESTA CATEGORÍA (elige solo de estas listas):
 - Protagonistas: ${FLOWER_GUIDE[category].protagonistas}.
 - Complementarias (ligereza, textura y movimiento): ${FLORES.complementarias}.
 - Follaje (estructura y movimiento): ${FLOWER_GUIDE[category].follajes}.
@@ -365,7 +404,7 @@ Tómalas en cuenta SOLO como preferencias sobre flores, cantidades, forma, estil
 CONTROL DE CALIDAD:
 - Exactamente UNA tarjeta y como máximo UN sticker en todo el ramo.
 - Flores con anatomía real (pétalos, centros y tallos correctos), sin flores fusionadas, duplicadas ni deformes.
-- Encuadre completo: el ramo entero y el soporte visibles de arriba abajo, centrados, sin cortar el lazo ni las patas.
+- Encuadre completo: el ramo entero y el soporte visibles de arriba abajo, centrados, sin cortar el lazo ni las patas${chosenAccessories.length > 0 ? " ni los detalles que lo acompañan" : ""}.
 - El tamaño del ramo debe corresponder a la talla elegida.
 
 Recuerda: sin personas ni manos. Debe verse como una foto real más del catálogo de LAOBRA: un ramo artesanal hecho a mano, realista, nada de ilustración.`;

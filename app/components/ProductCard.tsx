@@ -9,6 +9,8 @@ interface ProductCardProps {
   id: string;
   name: string;
   price: number;
+  /** Precio antes del descuento (se muestra tachado). */
+  originalPrice?: number;
   imageUrl: string;
   images?: string[];
   videoUrl?: string;
@@ -52,6 +54,7 @@ export default function ProductCard({
   id,
   name,
   price,
+  originalPrice,
   imageUrl,
   images,
   videoUrl,
@@ -76,11 +79,15 @@ export default function ProductCard({
     ...(videoUrl ? [{ type: "video" as const, src: videoUrl }] : []),
   ];
 
-  const formattedPrice = new Intl.NumberFormat("es-PE", {
-    style: "currency",
-    currency: "PEN",
-    minimumFractionDigits: 0,
-  }).format(price);
+  const formatSoles = (value: number) =>
+    new Intl.NumberFormat("es-PE", {
+      style: "currency",
+      currency: "PEN",
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  const formattedPrice = formatSoles(price);
+  const hasDiscount = originalPrice !== undefined && originalPrice > price;
 
   const handleAddToCart = () => {
     addItem({ id, name, price, imageUrl: rawImages[0] });
@@ -306,12 +313,21 @@ export default function ProductCard({
           >
             {name}
           </h3>
-          <span
-            className="text-xs sm:text-sm font-medium flex-shrink-0"
-            style={{ color: "#000000" }}
-          >
-            {formattedPrice}
-          </span>
+          {hasDiscount ? (
+            <span className="flex flex-shrink-0 flex-col items-end leading-tight sm:flex-row sm:items-baseline sm:gap-2">
+              <s className="text-[10px] sm:text-xs text-[#6B6560]" aria-label={`Antes ${formatSoles(originalPrice)}`}>
+                {formatSoles(originalPrice)}
+              </s>
+              <span className="text-xs sm:text-sm font-semibold text-[#B3261E]">{formattedPrice}</span>
+            </span>
+          ) : (
+            <span
+              className="text-xs sm:text-sm font-medium flex-shrink-0"
+              style={{ color: "#000000" }}
+            >
+              {formattedPrice}
+            </span>
+          )}
         </div>
 
         {description && (

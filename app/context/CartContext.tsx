@@ -54,18 +54,8 @@ const initialOrderDetails: OrderDetails = {
   dedicationFrom: "",
 };
 
-export const AVAILABLE_COUPONS: Record<string, Coupon> = {
-  LAOBRA01: {
-    code: "LAOBRA01",
-    discountPercentage: 15,
-    description: "15% de descuento en tu primer ramo",
-  },
-  PRIMERRAMO15: {
-    code: "PRIMERRAMO15",
-    discountPercentage: 15,
-    description: "15% de descuento en tu primer ramo",
-  },
-};
+// Sin cupones activos (el 15% del primer ramo se retiró). Para crear uno, agrégalo aquí.
+export const AVAILABLE_COUPONS: Record<string, Coupon> = {};
 
 interface CartContextType {
   items: CartItem[];
@@ -129,28 +119,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         localStorage.getItem("laobra_first_discount_used") === "true";
       setIsFirstDiscountUsed(discountAlreadyUsed);
 
-      const isCouponExplicitlyRemoved =
-        localStorage.getItem("laobra_coupon_removed") === "true";
-
-      const savedCoupon = localStorage.getItem(COUPON_STORAGE_KEY);
-
-      if (discountAlreadyUsed) {
-        // Si ya usó el cupón de bienvenida en una compra anterior, no aplicar
-        setAppliedCoupon(null);
-        localStorage.removeItem(COUPON_STORAGE_KEY);
-      } else if (!isCouponExplicitlyRemoved) {
-        if (savedCoupon) {
-          const parsedCoupon = JSON.parse(savedCoupon);
-          if (parsedCoupon?.code && AVAILABLE_COUPONS[parsedCoupon.code.toUpperCase()]) {
-            setAppliedCoupon(AVAILABLE_COUPONS[parsedCoupon.code.toUpperCase()]);
-          } else {
-            setAppliedCoupon(AVAILABLE_COUPONS["LAOBRA01"]);
-          }
-        } else {
-          // Promoción de bienvenida por defecto (15% primer ramo)
-          setAppliedCoupon(AVAILABLE_COUPONS["LAOBRA01"]);
-        }
-      }
+      // Ya no hay descuento de bienvenida: se limpia cualquier cupón guardado
+      setAppliedCoupon(null);
+      localStorage.removeItem(COUPON_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }

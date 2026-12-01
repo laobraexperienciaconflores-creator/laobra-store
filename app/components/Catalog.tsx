@@ -1,6 +1,24 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import ProductCard from "./ProductCard";
+
+/**
+ * Precios de diciembre: precio de lista (se muestra tachado) y % de descuento.
+ * Termina sola el 1 de enero (hora de Lima); luego vuelven los precios normales de "products".
+ */
+const DECEMBER_PROMO_END = Date.parse("2027-01-01T00:00:00-05:00");
+const DECEMBER_PROMO: Record<string, { price: number; discount: number }> = {
+  "carmesí": { price: 149, discount: 30 },
+  bruma: { price: 139, discount: 25 },
+  niebla: { price: 189, discount: 30 },
+  vela: { price: 199, discount: 30 },
+  lumbre: { price: 229, discount: 35 },
+  silencio: { price: 249, discount: 35 },
+};
+
+const noopSubscribe = () => () => {};
+const isPromoActive = () => Date.now() < DECEMBER_PROMO_END;
 
 const products = [
   {
@@ -75,6 +93,19 @@ const products = [
 ];
 
 export default function Catalog() {
+  // En el servidor se asume promo activa; en el navegador se revisa la fecha real.
+  const promoActive = useSyncExternalStore(noopSubscribe, isPromoActive, () => true);
+  const catalogProducts = products.map((product) => {
+    const promo = promoActive ? DECEMBER_PROMO[product.id] : undefined;
+    if (!promo) return product;
+    return {
+      ...product,
+      price: Math.round(promo.price * (100 - promo.discount)) / 100,
+      originalPrice: promo.price,
+      tag: `-${promo.discount}%`,
+    };
+  });
+
   return (
     <section
       id="catalogo"
@@ -122,7 +153,7 @@ export default function Catalog() {
 
         {/* Products Grid — 2 cols mobile, 2 cols tablet, 3 cols desktop */}
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-10 sm:gap-x-8 sm:gap-y-14">
-          {products.map((product) => (
+          {catalogProducts.map((product) => (
             <ProductCard key={product.id} {...product} />
           ))}
         </div>
