@@ -21,14 +21,14 @@ export const ACCESSORIES = [
       "una caja transparente con 8 bombones esféricos envueltos en papel dorado, con avellana y chocolate, sin logos ni texto legibles",
   },
   {
-    id: "ferrero-16",
+    id: "ferrero-12",
     category: "chocolates",
-    name: "Ferrero Rocher x16",
-    detail: "Caja de 16 bombones",
-    price: 70,
+    name: "Ferrero Rocher x12",
+    detail: "Caja de 12 bombones",
+    price: 60,
     icon: "🍫",
     aiDescription:
-      "una caja transparente grande con 16 bombones esféricos envueltos en papel dorado, sin logos ni texto legibles",
+      "una caja transparente con 12 bombones esféricos envueltos en papel dorado, sin logos ni texto legibles",
   },
   // ── Peluches ──
   {
