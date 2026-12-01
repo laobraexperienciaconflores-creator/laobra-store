@@ -55,6 +55,11 @@ function compressImageDataUrl(src: string, maxDim = 800, quality = 0.78): Promis
 // Imagen referencial del ramo en el resumen: oculta por ahora. Cambiar a true para mostrarla.
 const SHOW_SUMMARY_IMAGE = false;
 
+/** Marca de tiempo para que cada ramo agregado sea un ítem distinto del carrito. */
+function cartTimestamp(): number {
+  return Date.now();
+}
+
 export default function CustomBouquet() {
   const { addItem, openCart } = useCart();
   const sliderId = useId();
@@ -123,6 +128,7 @@ export default function CustomBouquet() {
   const step2Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
   const step4Ref = useRef<HTMLDivElement>(null);
+  const step5Ref = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
 
   const markStepAndAdvance = useCallback((stepNumber: number) => {
@@ -133,11 +139,11 @@ export default function CustomBouquet() {
     });
 
     // Minimiza el paso actual y abre el siguiente paso
-    const nextStep = stepNumber < 4 ? stepNumber + 1 : 0;
+    const nextStep = stepNumber < 5 ? stepNumber + 1 : 0;
     setActiveStep(nextStep);
 
     // Scroll suave al siguiente paso o resumen (los refs son estables)
-    const stepRefs = [step1Ref, step2Ref, step3Ref, step4Ref, summaryRef];
+    const stepRefs = [step1Ref, step2Ref, step3Ref, step4Ref, step5Ref, summaryRef];
     const nextRef = stepRefs[stepNumber]; // índice 0-based → siguiente paso
     if (nextRef?.current) {
       setTimeout(() => {
@@ -287,7 +293,8 @@ export default function CustomBouquet() {
       : "Colores a elección de la florista";
 
   const handleAddToCart = () => {
-    const customId = `custom-${category}-${size}-${price}-${Date.now()}`;
+    const addedAt = cartTimestamp();
+    const customId = `custom-${category}-${size}-${price}-${addedAt}`;
     const notes = customNotes.trim();
     // La ocasión y las notas viajan en el nombre del producto para que la florista las vea en el pedido
     // La vista previa IA solo se adjunta si corresponde a la selección actual
@@ -307,7 +314,7 @@ export default function CustomBouquet() {
     // Cada accesorio va como línea aparte (con su precio) para que se vea en el pedido
     chosenAccessories.forEach((accessory) => {
       addItem({
-        id: `accesorio-${accessory.id}-${Date.now()}`,
+        id: `accesorio-${accessory.id}-${addedAt}`,
         name: `Accesorio · ${accessory.name} (para el Ramo Personalizado ${categoryConfig.name} ${size})`,
         price: accessory.price,
         imageUrl: accessoryImage(accessory),
@@ -889,17 +896,14 @@ export default function CustomBouquet() {
                     )}
                   </div>
 
-                  {/* Botón para finalizar / ver resumen */}
+                  {/* Botón para pasar al paso 5 */}
                   <button
                     type="button"
-                    onClick={() => {
-                      setCompletedSteps((prev) => new Set(prev).add(4));
-                      setActiveStep(0);
-                      summaryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }}
-                    className="w-full py-3.5 bg-[#4A6B53] hover:bg-[#3D5A44] text-white text-xs uppercase tracking-[0.15em] font-medium rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.99]"
+                    onClick={() => markStepAndAdvance(4)}
+                    className="w-full py-3.5 bg-black hover:bg-black/85 text-white text-xs uppercase tracking-[0.15em] font-medium rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.99]"
                   >
-                    <span>✓ Listo · Ver ramo completo y pedir</span>
+                    <span>Siguiente · Agrega un detalle</span>
+                    <span>→</span>
                   </button>
                 </div>
               ) : completedSteps.has(4) ? (
@@ -945,6 +949,126 @@ export default function CustomBouquet() {
                   <span className="text-[11px] text-[#B8924A] font-medium flex items-center gap-1">
                     <span>Elegir</span>
                     <span>↓</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* PASO 5: Accesorios opcionales */}
+            <div ref={step5Ref} className="scroll-mt-24 sm:scroll-mt-28">
+              {activeStep === 5 ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs uppercase font-semibold tracking-wider text-black flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-mono bg-black text-white">
+                        5
+                      </span>
+                      Agrega un detalle
+                      <span className="font-normal normal-case tracking-normal text-[#6B6560]">(opcional)</span>
+                    </span>
+                    <span className="text-[10px] text-[#6B6560]">
+                      {selectedAccessories.length}/{MAX_ACCESSORIES}
+                    </span>
+                  </div>
+
+                  {ACCESSORY_CATEGORIES.map((group) => (
+                  <div key={group.id} className="space-y-1.5">
+                  <p className="text-[10px] uppercase tracking-wider text-[#6B6560]">{group.label}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {ACCESSORIES.filter((a) => a.category === group.id).map((accessory) => {
+                      const isOn = selectedAccessories.includes(accessory.id);
+                      const isFull = !isOn && selectedAccessories.length >= MAX_ACCESSORIES;
+                      return (
+                        <button
+                          key={accessory.id}
+                          type="button"
+                          onClick={() => toggleAccessory(accessory.id)}
+                          disabled={isFull}
+                          aria-pressed={isOn}
+                          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+                            isOn
+                              ? "border-black bg-[#FAF3EC] shadow-sm"
+                              : "border-[#E8CEAD] bg-white hover:border-black/50"
+                          }`}
+                        >
+                          <span className="relative block aspect-square w-full overflow-hidden rounded-lg bg-[#FAF3EC]">
+                            <Image
+                              src={accessoryImage(accessory)}
+                              alt={accessory.name}
+                              fill
+                              sizes="(min-width: 1024px) 160px, 45vw"
+                              className="object-cover"
+                            />
+                          </span>
+                          <span className="text-[11px] font-medium leading-tight text-black">{accessory.name}</span>
+                          <span className="text-[11px] font-semibold text-black">+ S/ {accessory.price}</span>
+                          {isOn && (
+                            <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-black text-[9px] text-white">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  </div>
+                  ))}
+                  {chosenAccessories.length > 0 && (
+                    <p className="text-[11px] text-[#4A6B53]">
+                      ✓ También aparecerán en tu vista previa con IA.
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompletedSteps((prev) => new Set(prev).add(5));
+                      setActiveStep(0);
+                      summaryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className="w-full py-3.5 bg-[#4A6B53] hover:bg-[#3D5A44] text-white text-xs uppercase tracking-[0.15em] font-medium rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.99]"
+                  >
+                    <span>
+                      {chosenAccessories.length > 0
+                        ? "✓ Listo · Ver ramo completo y pedir"
+                        : "Sin detalles · Ver ramo completo y pedir"}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <div
+                  {...openStepProps(5)}
+                  className={`p-3.5 border rounded-xl flex items-center justify-between cursor-pointer hover:border-black/50 transition-all shadow-2xs ${
+                    completedSteps.has(5) ? "bg-[#FAF3EC] border-[#E8CEAD]" : "bg-white border-[#E8CEAD]/70 text-[#6B6560]"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {completedSteps.has(5) ? (
+                      <span className="w-6 h-6 rounded-full bg-[#4A6B53] text-white text-xs flex items-center justify-center font-bold shrink-0 shadow-xs">
+                        ✓
+                      </span>
+                    ) : (
+                      <span className="w-5 h-5 rounded-full bg-black/10 text-black text-[11px] flex items-center justify-center font-mono shrink-0">
+                        5
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <span className="text-xs uppercase font-medium tracking-wider text-black block">
+                        Agrega un detalle{" "}
+                        <span className="font-normal normal-case tracking-normal text-[#6B6560]">(opcional)</span>
+                      </span>
+                      {completedSteps.has(5) && (
+                        <span className="text-sm font-medium text-black truncate block">
+                          {chosenAccessories.length > 0
+                            ? chosenAccessories.map((a) => a.name).join(" · ")
+                            : "Sin detalles"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#B8924A] font-medium flex items-center gap-1 shrink-0">
+                    <span>{completedSteps.has(5) ? "Cambiar" : "Elegir"}</span>
+                    {!completedSteps.has(5) && <span>↓</span>}
                   </span>
                 </div>
               )}
@@ -1115,65 +1239,30 @@ export default function CustomBouquet() {
                   </div>
                 </div>
 
-                {/* Accesorios opcionales */}
-                <div className="space-y-2.5 pt-2 border-t border-[#F3E2CE]">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-[11px] uppercase tracking-wider text-black font-semibold">
-                      🎁 Agrega un detalle
-                      <span className="ml-1 font-normal normal-case tracking-normal text-[#6B6560]">(opcional)</span>
-                    </p>
-                    <span className="text-[10px] text-[#6B6560]">
-                      {selectedAccessories.length}/{MAX_ACCESSORIES}
-                    </span>
+                {/* Detalles elegidos (paso 5) */}
+                {chosenAccessories.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-[#F3E2CE] text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-wider text-[#6B6560]">🎁 Detalles</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveStep(5);
+                          step5Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                        className="text-[11px] text-[#B8924A] hover:text-black underline underline-offset-2"
+                      >
+                        Cambiar
+                      </button>
+                    </div>
+                    {chosenAccessories.map((accessory) => (
+                      <div key={accessory.id} className="flex justify-between">
+                        <span className="text-black">{accessory.name}</span>
+                        <span className="font-medium text-black">+ S/ {accessory.price}</span>
+                      </div>
+                    ))}
                   </div>
-                  {ACCESSORY_CATEGORIES.map((group) => (
-                  <div key={group.id} className="space-y-1.5">
-                  <p className="text-[10px] uppercase tracking-wider text-[#6B6560]">{group.label}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ACCESSORIES.filter((a) => a.category === group.id).map((accessory) => {
-                      const isOn = selectedAccessories.includes(accessory.id);
-                      const isFull = !isOn && selectedAccessories.length >= MAX_ACCESSORIES;
-                      return (
-                        <button
-                          key={accessory.id}
-                          type="button"
-                          onClick={() => toggleAccessory(accessory.id)}
-                          disabled={isFull}
-                          aria-pressed={isOn}
-                          className={`relative flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
-                            isOn
-                              ? "border-black bg-[#FAF3EC] shadow-sm"
-                              : "border-[#E8CEAD] bg-white hover:border-black/50"
-                          }`}
-                        >
-                          <span className="relative block aspect-square w-full overflow-hidden rounded-lg bg-[#FAF3EC]">
-                            <Image
-                              src={accessoryImage(accessory)}
-                              alt={accessory.name}
-                              fill
-                              sizes="(min-width: 1024px) 160px, 45vw"
-                              className="object-cover"
-                            />
-                          </span>
-                          <span className="text-[11px] font-medium leading-tight text-black">{accessory.name}</span>
-                          <span className="text-[11px] font-semibold text-black">+ S/ {accessory.price}</span>
-                          {isOn && (
-                            <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-black text-[9px] text-white">
-                              ✓
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  </div>
-                  ))}
-                  {chosenAccessories.length > 0 && (
-                    <p className="text-[11px] text-[#4A6B53]">
-                      ✓ También aparecerán en tu vista previa con IA.
-                    </p>
-                  )}
-                </div>
+                )}
 
                 {/* Total */}
                 <div className="flex items-baseline justify-between pt-2 border-t border-[#F3E2CE]">
